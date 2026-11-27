@@ -6,6 +6,7 @@ import Navbar from "./components/Navbar";
 import NetworkBackground from "./components/NetworkBackground";
 import StatusBar from "./components/StatusBar";
 import useApi from "./hooks/useApi";
+import { useOnline } from "./hooks/useDisplay";
 import { shouldShowBoot } from "./utils/boot";
 import Contact from "./pages/Contact";
 import Experience from "./pages/Experience";
@@ -20,6 +21,7 @@ export default function App() {
   const finishBoot = useCallback(() => setBooting(false), []);
   const location = useLocation();
   const { data: profile } = useApi("/profile-data/");
+  const online = useOnline();
 
   return (
     <>
@@ -44,6 +46,7 @@ export default function App() {
         </main>
         <Footer />
       </div>
+      {!online && <div className="offline-banner" role="status">● offline. Showing cached data. The contact form needs a connection.</div>}
       <StatusBar />
     </>
   );

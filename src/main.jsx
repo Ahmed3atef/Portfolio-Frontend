@@ -9,6 +9,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "./styles/theme.css";
 import "./styles/layout.css";
 import "./styles/pages.css";
+import "./styles/touch.css";
 import App from "./App";
 import { RedirectHandler, ScrollToTop } from "./components/RouterHelpers";
 

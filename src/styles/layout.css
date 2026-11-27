@@ -100,6 +100,7 @@
 .sb-link { color: inherit; } .sb-link:hover { color: var(--yellow); }
 .sb-ok, .sb-link.sb-ok { color: var(--green); } .sb-warn, .sb-link.sb-warn { color: var(--orange); } .sb-err, .sb-link.sb-err { color: var(--pink); }
 @media (max-width: 720px) { .sb-hide-sm { display: none; } }
+@media (max-width: 480px) { .sb-hide-xs { display: none; } }
 
 /* ---------- footer ---------- */
 .footer { border-top: 1px solid var(--line); padding: 26px 0 30px; }

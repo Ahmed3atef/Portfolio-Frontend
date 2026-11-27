@@ -1,0 +1,77 @@
+/* ==========================================================================
+   Touch, mobile and installed-PWA polish
+   ========================================================================== */
+
+/* No grey tap flash; taps don't wait for double-tap zoom. */
+html { -webkit-tap-highlight-color: transparent; }
+a, button, .btn, .chip, .social, .drawer-link, .nav-link, input, textarea { touch-action: manipulation; }
+.btn, .nav-link, .drawer-link, .social, .brand, .statusbar, .boot { -webkit-user-select: none; user-select: none; }
+
+/* Dynamic viewport units: no jump when mobile browser bars show/hide. */
+body, .shell { min-height: 100dvh; }
+.hero { min-height: calc(100dvh - var(--nav-h) - var(--status-h) - 120px); }
+
+/* No rubber-band / pull-to-refresh fighting the fixed bars in the installed app. */
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
+
+/* ---------- safe areas (notch / home indicator), needed with viewport-fit=cover ---------- */
+.nav { height: calc(var(--nav-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+.nav-inner { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.statusbar {
+  height: calc(var(--status-h) + env(safe-area-inset-bottom));
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.shell { padding-bottom: calc(var(--status-h) + env(safe-area-inset-bottom)); }
+.drawer-head { height: calc(var(--nav-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+.drawer-foot { padding-bottom: calc(18px + var(--status-h) + env(safe-area-inset-bottom)); }
+.page { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+/* iOS zooms into inputs with font-size < 16px. */
+.field input, .field textarea, .grep input { font-size: 16px; }
+
+/* ---------- touch devices: no sticky hover, real press feedback ---------- */
+@media (hover: none) {
+  .panel-hover:hover { transform: none; background: var(--panel); border-color: var(--line); }
+  .project:hover .project-media img, .reward:hover .reward-media img { transform: none; }
+  .btn:hover { transform: none; }
+  .social:hover { transform: none; color: var(--text-2); background: var(--panel); border-color: var(--line-2); }
+  .chip:hover { color: var(--text-2); border-color: rgba(111, 214, 255, 0.18); background: rgba(111, 214, 255, 0.06); }
+  .nav-link:hover::after { transform: scaleX(0); }
+
+  .btn:active { transform: scale(0.97); filter: brightness(1.15); }
+  .panel-hover:active { border-color: var(--line-2); background: rgba(17, 26, 45, 0.92); }
+  .social:active { color: #07090f; background: var(--yellow); border-color: var(--yellow); }
+  .drawer-link:active { background: var(--panel-2); }
+  .quicklink:active .ql-arrow { transform: translateX(4px); color: var(--yellow); }
+
+  /* Hover-only info is always visible on touch. */
+  .profiler { opacity: 1; transform: none; padding: 8px 10px; font-size: 11px; }
+  .glitch:hover::before, .glitch:hover::after { animation: none; }
+}
+
+/* ---------- coarse pointers (phones/tablets): bigger targets, cheaper rendering ---------- */
+@media (pointer: coarse) {
+  .social { width: 44px; height: 44px; }
+  .btn-sm { padding: 11px 16px; }
+  .more { padding: 8px 0; }
+  .chip { padding: 7px 12px; }
+  .bg-scanlines { display: none; }               /* full-screen blend layer is costly on mobile GPUs */
+  .panel { backdrop-filter: none; background: rgba(13, 19, 34, 0.94); }
+  .nav { backdrop-filter: none; background: rgba(6, 8, 14, 0.97); }
+}
+
+/* ---------- installed-app back button + offline banner ---------- */
+.nav-back {
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none;
+  margin-right: -10px; background: transparent; border: 1px solid var(--line-2); color: var(--text); cursor: pointer;
+}
+.nav-back svg { width: 20px; height: 20px; transform: rotate(180deg); }
+.offline-banner {
+  position: fixed; left: 0; right: 0; z-index: 46; bottom: calc(var(--status-h) + env(safe-area-inset-bottom));
+  padding: 8px 16px; text-align: center; font: 12px/1.4 var(--font-mono); color: #07090f; background: var(--orange);
+  animation: slide-up 0.25s ease-out both;
+}
+@keyframes slide-up { from { transform: translateY(100%); } }
+
+/* drawer follows the finger while swiping it closed */
+.drawer-panel.dragging { transition: none; }

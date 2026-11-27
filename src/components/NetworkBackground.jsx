@@ -27,7 +27,8 @@ export default function NetworkBackground() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(70, Math.round((width * height) / 22000));
+      const coarse = window.matchMedia("(pointer: coarse)").matches;
+      const count = Math.min(coarse ? 34 : 70, Math.round((width * height) / (coarse ? 16000 : 22000)));
       nodes = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -92,6 +93,7 @@ export default function NetworkBackground() {
 
     const onMove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; if (reduced) draw(); };
     const onLeave = () => { mouse.x = mouse.y = -9999; };
+    const onUp = (e) => { if (e.pointerType !== "mouse") onLeave(); }; // touch: forget the finger when lifted
     const onVisibility = () => {
       cancelAnimationFrame(frame);
       if (!document.hidden && !reduced) frame = requestAnimationFrame(step);
@@ -102,12 +104,16 @@ export default function NetworkBackground() {
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [reduced]);
