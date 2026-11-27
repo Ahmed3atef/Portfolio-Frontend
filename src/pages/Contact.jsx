@@ -1,112 +1,113 @@
-import React, { useState } from 'react';
-import apiClient from '../services/api';
+import { useState } from "react";
+import useApi from "../hooks/useApi";
+import Icon from "../components/Icon";
+import PageHead from "../components/PageHead";
+import { Socials } from "../components/Footer";
+import { sendContact } from "../services/api";
 
-function Contact() {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    message: '',
-  });
-  const [status, setStatus] = useState(''); // To show success/error message
+const EMPTY = { name: "", email: "", message: "", website: "" };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prevData => ({
-      ...prevData,
-      [name]: value,
-    }));
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault(); // Prevent default form submission
-    setStatus('SENDING_SIGNAL...');
-    
-    // 👇 YOUR ENDPOINT for contact form
-    apiClient.post('/contact/', formData)
-      .then(response => {
-        setStatus('SUCCESS: Signal received. I will respond shortly.');
-        setFormData({ name: '', email: '', message: '' }); // Clear form
-      })
-      .catch(error => {
-        console.error("Error sending message:", error);
-        setStatus('ERROR: Signal transmission failed. Please try again.');
-      });
-  };
-
-  return (
-    <section id="page-contact">
-      <h2
-        className="text-4xl font-bold text-center mb-12 glitch"
-        data-text="CONTACT ME"
-      >
-        CONTACT ME
-      </h2>
-      <div className="max-w-xl mx-auto cyber-card p-8">
-        <p className="text-center mb-6">
-          Got a project or just want to connect? Send a message.
-        </p>
-        
-        {/* We use React's onSubmit, not the form's 'action' attribute */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label htmlFor="name" className="block text-sm font-medium mb-2">
-              NAME:
-            </label>
-            <input
-              type="text"
-              id="name"
-              name="name"
-              className="w-full cyber-input"
-              value={formData.name}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-2">
-              EMAIL:
-            </label>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              className="w-full cyber-input"
-              value={formData.email}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="message" className="block text-sm font-medium mb-2">
-              MESSAGE:
-            </label>
-            <textarea
-              id="message"
-              name="message"
-              rows="5"
-              className="w-full cyber-input"
-              value={formData.message}
-              onChange={handleChange}
-              required
-            ></textarea>
-          </div>
-          <div className="text-center">
-            <button
-              type="submit"
-              className="btn-cyber secondary"
-              disabled={status === 'SENDING_SIGNAL...'}
-            >
-              {status === 'SENDING_SIGNAL...' ? 'TRANSMITTING...' : 'SEND_SIGNAL'}
-            </button>
-          </div>
-          {/* Status message for the user */}
-          {status && (
-            <p className="text-center text-sm mt-4 text-tertiary-color">{status}</p>
-          )}
-        </form>
-      </div>
-    </section>
-  );
+function validate(form) {
+  const errors = {};
+  if (!form.name.trim()) errors.name = "name is required";
+  else if (form.name.length > 255) errors.name = "max 255 characters";
+  if (!EMAIL_RE.test(form.email.trim())) errors.email = "enter a valid email address";
+  if (!form.message.trim()) errors.message = "message is required";
+  else if (form.message.length > 5000) errors.message = "max 5000 characters";
+  return errors;
 }
 
-export default Contact;
+function describeError(err) {
+  const status = err?.response?.status;
+  if (status === 422) {
+    const fields = {};
+    for (const d of err.response.data?.detail ?? []) fields[d.loc?.at(-1)] = d.msg?.replace(/^Value error, /, "").toLowerCase();
+    return { text: "[FAIL] some fields need attention", fields };
+  }
+  if (status === 429) return { text: "[WAIT] too many messages — please try again in a few minutes" };
+  if (status === 502) return { text: "[FAIL] mail relay unavailable — please try again later or email me directly" };
+  if (!err?.response) return { text: "[FAIL] no connection to the server — check your network" };
+  return { text: "[FAIL] signal transmission failed — please try again" };
+}
+
+export default function Contact() {
+  const { data: profile } = useApi("/profile-data/");
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [status, setStatus] = useState({ kind: "idle", text: "" });
+
+  const update = (e) => {
+    const { name, value } = e.target;
+    setForm((f) => ({ ...f, [name]: value }));
+    if (errors[name]) setErrors((x) => ({ ...x, [name]: undefined }));
+  };
+
+  async function submit(e) {
+    e.preventDefault();
+    const found = validate(form);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setStatus({ kind: "busy", text: "> encrypting & transmitting…" });
+    try {
+      await sendContact({ ...form, name: form.name.trim(), email: form.email.trim() });
+      setStatus({ kind: "ok", text: "[ OK ] message received — I'll get back to you soon." });
+      setForm(EMPTY);
+    } catch (err) {
+      const { text, fields } = describeError(err);
+      if (fields) setErrors(fields);
+      setStatus({ kind: "err", text });
+    }
+  }
+
+  const busy = status.kind === "busy";
+  const field = (name, label, props) => (
+    <div className={`field ${errors[name] ? "invalid" : ""}`}>
+      <label htmlFor={`f-${name}`}><span className="p">$</span> {label}</label>
+      {props.as === "textarea"
+        ? <textarea id={`f-${name}`} name={name} value={form[name]} onChange={update} aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `e-${name}` : undefined} {...props} as={undefined} />
+        : <input id={`f-${name}`} name={name} value={form[name]} onChange={update} aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `e-${name}` : undefined} {...props} />}
+      {errors[name] && <div id={`e-${name}`} className="err">✗ {errors[name]}</div>}
+    </div>
+  );
+
+  return (
+    <>
+      <PageHead index={5} kicker="secure channel" title="Contact" command="ssh visitor@ahmed --message" />
+      <div className="contact">
+        <aside className="panel channel brackets">
+          <h2>Open a channel</h2>
+          <p>Got a project, a role, or just want to talk backend architecture? Send a message. It lands straight in my inbox.</p>
+          {profile && (
+            <div className="channel-list">
+              <a className="channel-item" href={`mailto:${profile.email}`}><Icon name="mail" /><div style={{ minWidth: 0 }}><div className="k">email</div><div className="v">{profile.email}</div></div></a>
+              <a className="channel-item" href={`tel:${profile.phone.replace(/\s+/g, "")}`}><Icon name="phone" /><div><div className="k">phone</div><div className="v">{profile.phone}</div></div></a>
+              <div className="channel-item"><Icon name="pin" /><div><div className="k">location</div><div className="v">{profile.location}</div></div></div>
+            </div>
+          )}
+          <div style={{ marginTop: 22 }}><Socials profile={profile} /></div>
+        </aside>
+
+        <form className="panel terminal-form" onSubmit={submit} noValidate>
+          <div className="tf-bar"><span className="tf-dots"><i /><i /><i /></span> visitor@portfolio: ~/contact — compose</div>
+          <div className="tf-body">
+            {field("name", "name", { autoComplete: "name", maxLength: 255, placeholder: "Jane Doe" })}
+            {field("email", "email", { type: "email", autoComplete: "email", maxLength: 254, placeholder: "jane@company.com" })}
+            {field("message", "message", { as: "textarea", maxLength: 5000, placeholder: "Hi Ahmed, …" })}
+            <div className="hp" aria-hidden="true">
+              <label htmlFor="f-website">Website</label>
+              <input id="f-website" name="website" tabIndex={-1} autoComplete="off" value={form.website} onChange={update} />
+            </div>
+            {status.kind !== "idle" && <div className={`tf-status ${status.kind}`} role="status">{status.text}</div>}
+            <div className="tf-actions">
+              <span className="tf-hint">{form.message.length}/5000 · rate-limited · no tracking</span>
+              <button className="btn btn-primary" type="submit" disabled={busy} aria-disabled={busy}>
+                <Icon name="send" /> {busy ? "Transmitting…" : "Send message"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </>
+  );
+}

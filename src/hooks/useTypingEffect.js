@@ -1,53 +1,29 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 
 /**
- * A custom hook for creating a typing/deleting effect.
- * @param {string[]} words - An array of words to cycle through.
- * @param {number} typeSpeed - Speed of typing in ms.
- * @param {number} deleteSpeed - Speed of deleting in ms.
- * @param {number} pause - Pause duration in ms after a word is typed.
+ * Types and deletes the given words in a loop.
+ * With `disabled` (e.g. reduced motion), it shows the first word without animating.
  */
-const useTypingEffect = (
-    words,
-    typeSpeed = 150,
-    deleteSpeed = 75,
-    pause = 1000
-) => {
-    const [wordIndex, setWordIndex] = useState(0);
-    const [text, setText] = useState("");
-    const [isDeleting, setIsDeleting] = useState(false);
+export default function useTypingEffect(words, { typeSpeed = 70, deleteSpeed = 35, pause = 1400, disabled = false } = {}) {
+  const [state, setState] = useState({ index: 0, length: 0, deleting: false });
 
-    useEffect(() => {
-        const currentWord = words[wordIndex];
+  useEffect(() => {
+    if (disabled || words.length === 0) return undefined;
+    const word = words[state.index % words.length];
+    const typedAll = !state.deleting && state.length === word.length;
+    const deletedAll = state.deleting && state.length === 0;
+    const delay = typedAll ? pause : state.deleting ? deleteSpeed : typeSpeed;
 
-        const timer = setTimeout(
-            () => {
-                if (isDeleting) {
-                    // Handle deleting
-                    setText(currentWord.substring(0, text.length - 1));
-                } else {
-                    // Handle typing
-                    setText(currentWord.substring(0, text.length + 1));
-                }
+    const timer = setTimeout(() => {
+      setState((s) => {
+        if (typedAll) return { ...s, deleting: true };
+        if (deletedAll) return { index: (s.index + 1) % words.length, length: 0, deleting: false };
+        return { ...s, length: s.length + (s.deleting ? -1 : 1) };
+      });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [state, words, typeSpeed, deleteSpeed, pause, disabled]);
 
-                // Check for state transitions
-                if (!isDeleting && text === currentWord) {
-                    // Finished typing, pause then start deleting
-                    setTimeout(() => setIsDeleting(true), pause);
-                } else if (isDeleting && text === "") {
-                    // Finished deleting, move to next word
-                    setIsDeleting(false);
-                    setWordIndex((prev) => (prev + 1) % words.length);
-                }
-            },
-            isDeleting ? deleteSpeed : typeSpeed
-        );
-
-        // Cleanup function to clear the timeout
-        return () => clearTimeout(timer);
-    }, [text, isDeleting, wordIndex, words, typeSpeed, deleteSpeed, pause]);
-
-    return text; // Return the text to be displayed
-};
-
-export default useTypingEffect;
+  if (disabled || words.length === 0) return words[0] ?? "";
+  return words[state.index % words.length].slice(0, state.length);
+}

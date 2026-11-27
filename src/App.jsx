@@ -1,61 +1,37 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Routes, Route } from 'react-router-dom';
-import Particles from 'react-particles';
-import { loadSlim } from 'tsparticles-slim';
-import { particlesOptions } from './particles-config';
-import apiClient from './services/api'; // Import your API client
+import { useCallback, useState } from "react";
+import { Route, Routes, useLocation } from "react-router-dom";
+import BootScreen from "./components/BootScreen";
+import Footer from "./components/Footer";
+import Navbar from "./components/Navbar";
+import NetworkBackground from "./components/NetworkBackground";
+import StatusBar from "./components/StatusBar";
+import useApi from "./hooks/useApi";
+import { shouldShowBoot } from "./utils/boot";
+import Contact from "./pages/Contact";
+import Experience from "./pages/Experience";
+import Home from "./pages/Home";
+import NotFound from "./pages/NotFound";
+import Projects from "./pages/Projects";
+import Rewards from "./pages/Rewards";
+import Skills from "./pages/Skills";
 
-// Import Components
-import LoadingScreen from './components/LoadingScreen';
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
-
-// Import Pages
-import Home from './pages/Home';
-import Skills from './pages/Skills';
-import Experience from './pages/Experience';
-import Projects from './pages/Projects';
-import Rewards from './pages/Rewards';
-import Contact from './pages/Contact';
-
-function App() {
-  const [isBooting, setIsBooting] = useState(true);
-  const [profileName, setProfileName] = useState(''); // State for the name
-
-  // Fetch the profile data when the app starts
-  useEffect(() => {
-    apiClient.get('/profile-data/')
-      .then(response => {
-        // Assuming your API returns { name: "Your Name", ... }
-        setProfileName(response.data.name);
-      })
-      .catch(error => {
-        console.error("Error fetching global profile data:", error);
-        setProfileName('DEV_SYSTEM'); // Fallback name
-      });
-  }, []);
-  
-  const particlesInit = useCallback(async (engine) => {
-    await loadSlim(engine);
-  }, []);
-
-  if (isBooting) {
-    return <LoadingScreen onBootComplete={() => setIsBooting(false)} />;
-  }
+export default function App() {
+  const [booting, setBooting] = useState(shouldShowBoot);
+  const finishBoot = useCallback(() => setBooting(false), []);
+  const location = useLocation();
+  const { data: profile } = useApi("/profile-data/");
 
   return (
     <>
-      <Particles
-        id="particles-js"
-        init={particlesInit}
-        options={particlesOptions}
-      />
+      {booting && <BootScreen onDone={finishBoot} />}
+      <NetworkBackground />
+      <div className="bg-grid" aria-hidden="true" />
+      <div className="bg-scanlines" aria-hidden="true" />
 
-      <div id="app" className="relative" style={{ opacity: 1, visibility: 'visible' }}>
-        {/* Pass the name to Navbar */}
-        <Navbar name={profileName} />
-        
-        <main className="container mx-auto px-4 py-16">
+      <div className="shell">
+        <a href="#main" className="sr-only">Skip to content</a>
+        <Navbar name={profile?.name} />
+        <main id="main" className="page page-enter" key={location.pathname}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/skills" element={<Skills />} />
@@ -63,14 +39,12 @@ function App() {
             <Route path="/projects" element={<Projects />} />
             <Route path="/rewards" element={<Rewards />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
-
-        {/* Pass the name to Footer */}
-        <Footer name={profileName} />
+        <Footer />
       </div>
+      <StatusBar />
     </>
   );
 }
-
-export default App;

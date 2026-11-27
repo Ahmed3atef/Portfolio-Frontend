@@ -1,82 +1,59 @@
-import React, { useState, useEffect } from 'react';
-import apiClient from '../services/api';
+import { useMemo, useState } from "react";
+import useApi from "../hooks/useApi";
+import PageHead from "../components/PageHead";
+import { EmptyState, ErrorState, SkeletonGrid } from "../components/States";
 
-// A default card component to show if the API call fails or returns empty
-const DefaultSkillCard = () => (
-  <div className="cyber-card p-6">
-    <h3
-      className="text-2xl font-bold mb-4"
-      style={{
-        color: 'var(--tertiary-color)',
-        textShadow: '0 0 5px var(--tertiary-color)',
-      }}
-    >
-      Awaiting Data...
-    </h3>
-    <ul className="space-y-2">
-      <li>&gt; No skill data loaded from endpoint.</li>
-    </ul>
-  </div>
-);
-
-function Skills() {
-  const [skills, setSkills] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    // 👇 YOUR ENDPOINT for skills
-    // Expects: [{ "title": "Languages", "items": ["Python", "JavaScript"] }, ...]
-    apiClient.get('/skills/')
-      .then(response => {
-        setSkills(response.data);
-        setLoading(false);
-      })
-      .catch(error => {
-        console.error("Error fetching skills:", error);
-        setSkills([]); // Set to empty array to trigger default
-        setLoading(false);
-      });
-  }, []);
-
-  if (loading) {
-    return <div className="text-center text-primary-color">LOADING SKILLS_MATRIX...</div>;
-  }
-
-  return (
-    <section id="page-skills">
-      <h2
-        className="text-4xl font-bold text-center mb-12 glitch"
-        data-text="SKILLS & TOOLS"
-      >
-        SKILLS & TOOLS
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {skills.length > 0 ? (
-          skills.map((skillCategory, index) => (
-            <div key={index} className="cyber-card p-6">
-              <h3
-                className="text-2xl font-bold mb-4"
-                style={{
-                  color: 'var(--tertiary-color)',
-                  textShadow: '0 0 5px var(--tertiary-color)',
-                }}
-              >
-                {skillCategory.title}
-              </h3>
-              <ul className="space-y-2">
-                {skillCategory.items.map((item, itemIndex) => (
-                  <li key={itemIndex}>&gt; {item}</li>
-                ))}
-              </ul>
-            </div>
-          ))
-        ) : (
-          // Requirement 2: Show default card if no data
-          <DefaultSkillCard />
-        )}
-      </div>
-    </section>
-  );
+function Highlight({ text, query }) {
+  if (!query) return text;
+  const i = text.toLowerCase().indexOf(query.toLowerCase());
+  if (i < 0) return text;
+  return <>{text.slice(0, i)}<mark>{text.slice(i, i + query.length)}</mark>{text.slice(i + query.length)}</>;
 }
 
-export default Skills;
+export default function Skills() {
+  const { data, error, loading, retry } = useApi("/skills/");
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!data) return [];
+    if (!q) return data;
+    return data
+      .map((c) => ({ ...c, items: c.title.toLowerCase().includes(q) ? c.items : c.items.filter((i) => i.toLowerCase().includes(q)) }))
+      .filter((c) => c.items.length);
+  }, [data, query]);
+  const total = data?.reduce((n, c) => n + c.items.length, 0) ?? 0;
+
+  return (
+    <>
+      <PageHead index={1} kicker="skill matrix" title="Skills & Tools" command="cat ~/skills/*.json | jq '.items'" />
+      {error ? <ErrorState what="skills" onRetry={retry} /> : loading ? <SkeletonGrid count={4} height={220} className="skill-grid" /> : !data.length ? <EmptyState what="Skill" /> : (
+        <>
+          <div className="toolbar">
+            <label className="grep">
+              <span>grep</span>
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="filter skills…" aria-label="Filter skills" spellCheck="false" />
+            </label>
+            <span className="count">{total} skills · {data.length} modules</span>
+          </div>
+          {filtered.length === 0 ? <EmptyState what={`Skill.filter("${query}")`} /> : (
+            <div className="skill-grid">
+              {filtered.map((cat, i) => (
+                <article key={cat.title} className="panel panel-hover skill-card">
+                  <div className="skill-head">
+                    <h2>{cat.title}</h2>
+                    <span className="meta">0x{String(i + 1).padStart(2, "0")} · {cat.items.length}</span>
+                  </div>
+                  <div className="skill-code"><span className="c-purple">class</span> <span className="c-cyan">{cat.title.replace(/[^A-Za-z0-9]/g, "")}</span>(Module):</div>
+                  <div className="chips">
+                    {cat.items.map((item) => <span key={item} className="chip"><Highlight text={item} query={query.trim()} /></span>)}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
