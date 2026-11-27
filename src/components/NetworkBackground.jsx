@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 import useReducedMotion from "../hooks/useReducedMotion";
 
-// Lightweight "city network" of drifting nodes. Canvas only, ~60 nodes,
-// pauses when the tab is hidden, static when reduced motion is preferred.
+// Lightweight "city network" of wandering nodes. Canvas only, ~60 nodes.
+// Each node random-walks: its heading turns a little every frame and its speed
+// drifts, so paths curve unpredictably. Nodes wrap at the edges and ease away
+// from the cursor. Pauses when the tab is hidden; static with reduced motion.
 export default function NetworkBackground() {
   const canvasRef = useRef(null);
   const reduced = useReducedMotion();
@@ -13,6 +15,8 @@ export default function NetworkBackground() {
     let width = 0, height = 0, frame = 0, nodes = [];
     const mouse = { x: -9999, y: -9999 };
     const LINK = 140;
+    const MARGIN = 20; // wrap slightly off-screen so nodes don't pop
+    const MIN_SPEED = 0.15, MAX_SPEED = 0.7;
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -27,8 +31,9 @@ export default function NetworkBackground() {
       nodes = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
+        angle: Math.random() * Math.PI * 2,
+        speed: MIN_SPEED + Math.random() * (MAX_SPEED - MIN_SPEED),
+        turn: (Math.random() - 0.5) * 0.02, // each node has its own steering tendency
         hot: Math.random() < 0.08,
       }));
     }
@@ -58,9 +63,28 @@ export default function NetworkBackground() {
 
     function step() {
       for (const n of nodes) {
-        n.x += n.vx; n.y += n.vy;
-        if (n.x < 0 || n.x > width) n.vx *= -1;
-        if (n.y < 0 || n.y > height) n.vy *= -1;
+        // Random walk: jitter the heading, slowly change steering and speed.
+        n.turn += (Math.random() - 0.5) * 0.004;
+        n.turn = Math.max(-0.03, Math.min(0.03, n.turn));
+        n.angle += n.turn + (Math.random() - 0.5) * 0.12;
+        n.speed += (Math.random() - 0.5) * 0.03;
+        n.speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, n.speed));
+
+        let vx = Math.cos(n.angle) * n.speed;
+        let vy = Math.sin(n.angle) * n.speed;
+
+        // Ease away from the cursor.
+        const dx = n.x - mouse.x, dy = n.y - mouse.y;
+        const md = Math.hypot(dx, dy);
+        if (md < 120 && md > 0.01) {
+          const push = (1 - md / 120) * 1.2;
+          vx += (dx / md) * push;
+          vy += (dy / md) * push;
+        }
+
+        n.x += vx; n.y += vy;
+        if (n.x < -MARGIN) n.x = width + MARGIN; else if (n.x > width + MARGIN) n.x = -MARGIN;
+        if (n.y < -MARGIN) n.y = height + MARGIN; else if (n.y > height + MARGIN) n.y = -MARGIN;
       }
       draw();
       frame = requestAnimationFrame(step);
